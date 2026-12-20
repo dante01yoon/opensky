@@ -70,7 +70,7 @@ function loadBar(options = {}) {
       querySelector: () => null,
       createElement: (tag) => element(tag),
     },
-    screen: { availHeight: 900 },
+    screen: options.screen || { availHeight: 900 },
     getComputedStyle: () => ({ font: "14px sans-serif" }),
     setTimeout,
     clearTimeout,
@@ -499,4 +499,17 @@ test("the bar takes a new request after someone took over", async () => {
   heard.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(heard.get("prompt").value, "h");
   assert.deepEqual(heard.sent, [["stop"]]);
+});
+
+test("Settings and sheets fit the display the bar is on now", async () => {
+  // Opensky starts on a tall display, then the bar ends up on a shorter one,
+  // for example when a laptop leaves its external monitor.
+  const screen = { availHeight: 1416 };
+  const { get, ui } = loadBar({ screen });
+  assert.equal(get("settings").style.maxHeight, "1392px");
+  screen.availHeight = 876;
+  await ui("reset");
+  // The main process keeps the window 24 pixels inside the work area.
+  assert.equal(get("settings").style.maxHeight, "852px");
+  assert.equal(get("sheet").style.maxHeight, "810px");
 });

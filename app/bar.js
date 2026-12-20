@@ -55,6 +55,7 @@ function resize(width, height) {
   sky.send("resize", width, height);
 }
 function fit() {
+  setRoom();
   const width = wantedWidth();
   panel.style.width = width + "px";
   const height = panel.offsetHeight;
@@ -64,7 +65,8 @@ function fit() {
   shrink = setTimeout(() => resize(width, panel.offsetHeight || height), 430);
 }
 new ResizeObserver(fit).observe(panel);
-// Long pages scroll inside the sheet, so the bar stays in reach.
+// Long pages scroll inside the sheet, so the bar stays in reach. The bar can
+// move to a shorter display, so this follows the one it's on now.
 function setRoom() {
   const room = Math.max(160, (screen.availHeight || 800) - 24);
   $("settings").style.maxHeight = room + "px";

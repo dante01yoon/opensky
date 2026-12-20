@@ -298,7 +298,10 @@ app
         workArea: { ...display.workArea, height: 320 },
       });
       await open("main");
-      await run('$("settings").style.maxHeight = "296px"; fit()');
+      // The page reads the height of its own display.
+      await run(
+        'Object.defineProperty(screen, "availHeight", { value: 320, configurable: true }); fit()',
+      );
       await check("innerWidth === 352 && innerHeight <= 297");
       await run('$("settings").scrollTop = $("settings").scrollHeight');
       assert(await run('$("settings").scrollTop > 0'));
@@ -315,7 +318,7 @@ app
       assert.equal(await run('$("settings").scrollTop'), top);
     } finally {
       screen.getDisplayMatching = matchDisplay;
-      await run("setRoom(); fit()");
+      await run("delete screen.availHeight; fit()");
     }
     console.log("Every settings page fits the bar and names its buttons");
 
