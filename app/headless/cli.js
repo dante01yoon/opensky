@@ -67,7 +67,10 @@ function parse(argv) {
   } catch (e) {
     throw usageError(e.message);
   }
-  return { ...parsed.values, request: parsed.positionals.join(" ").trim() };
+  return {
+    ...parsed.values,
+    request: parsed.positionals.join(" ").trimStart(),
+  };
 }
 
 function selectProvider(options, env = process.env, table = providers) {
@@ -334,15 +337,17 @@ function createSession({
     }
   }
   async function start(request, text) {
+    const trimmed = text.trimEnd();
     // Reserved for the app even when malformed. Workflow inputs can hold
     // private text, so none of this may reach the model.
-    if (isWorkflow(text) || numberCommand(text) !== undefined) {
+    if (isWorkflow(trimmed) || numberCommand(trimmed) !== undefined) {
       shortcuts.reset();
       return settle(request, {
         ok: false,
         message: "Workflows and numbered controls need the desktop app.",
       });
     }
+    // The built-in type command keeps trailing spaces in its payload.
     const step = shortcuts.match(text, language);
     if (step) {
       const result = await callbacks.act([step], true);
@@ -353,7 +358,7 @@ function createSession({
     if (provider.missing) throw provider.missing;
     client ??= new provider.Client(provider.key, callbacks);
     const active = client;
-    await active.ask(text).catch((e) => {
+    await active.ask(trimmed).catch((e) => {
       // A cancelled request's late failure must not end the one after it.
       if (request === current && active === client) active.fail(e.message);
     });
@@ -465,7 +470,7 @@ async function main({
   try {
     for await (const line of input ?? [options.request]) {
       if (exiting) break;
-      const text = line.trim();
+      const text = line.trimStart();
       if (!text) continue;
       const result = await session.run(text);
       if (!result.ok)

@@ -142,6 +142,22 @@ test("built-in commands run without any provider configured", async () => {
   assert.deepEqual(unknown.acts, []);
 });
 
+test("the CLI types literal whitespace in arguments and stdin", async (t) => {
+  const text = "  sample  ";
+  const request = `type ${text}`;
+  for (const [name, input] of [
+    ["argument", { argv: [request] }],
+    ["stdin", { stdin: `  \n${request}\r\n` }],
+  ]) {
+    await t.test(name, async () => {
+      const d = desk();
+      const run = harness({ ...d, ...input, env: {}, table: providers });
+      assert.equal(await run.code, 0);
+      assert.deepEqual(d.log, [["type", text]]);
+    });
+  }
+});
+
 test("help goes to stdout and exits 0", async () => {
   const run = harness({ argv: ["--help"] });
   assert.equal(await run.code, 0);
@@ -151,7 +167,7 @@ test("help goes to stdout and exits 0", async () => {
 
 test("the answer goes to stdout and progress to stderr", async () => {
   const run = harness({
-    argv: ["click", "the", "button"],
+    argv: ["  click", "the", "button  "],
     async ask(client, text) {
       assert.equal(text, "click the button");
       assert.equal(client.key, "fake-key");

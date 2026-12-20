@@ -750,6 +750,8 @@ Besides the built-in commands, a workflow can `wait`, `wait for` a button to app
 
 `opensky-cli` runs a request from a terminal or a script, without the bar. It’s for people who automate things. For now it runs from the source code.
 
+The built-in `type` command keeps trailing spaces in text from command-line arguments and stdin.
+
 ```sh
 npm run cli -- "open the downloads folder"
 ```
