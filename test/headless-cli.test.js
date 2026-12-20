@@ -301,7 +301,7 @@ test("a built-in command runs without the model", async () => {
   assert.equal(run.stdout(), "Executed\n");
 });
 
-test("workflow and number requests never reach the model", async () => {
+test("workflow, number and browser requests never reach the model", async () => {
   const reserved = [
     "run workflow find-text with sample",
     "save workflow {not json",
@@ -311,6 +311,10 @@ test("workflow and number requests never reach the model", async () => {
     "click 2",
     "click number banana",
     "click 99",
+    "browser type Password = hunter2",
+    "open browser https://example.org/private?token=abc",
+    "browser click Pay now",
+    "close browser",
   ];
   const captures = [];
   const screen = {
@@ -334,6 +338,53 @@ test("workflow and number requests never reach the model", async () => {
   assert.deepEqual(run.acts, []);
   assert.equal(run.stderr().split("\n").length, reserved.length + 1);
   assert.deepEqual(captures, []);
+
+  // Plain default-browser launch shortcuts still run as the built-in.
+  for (const text of [
+    "open browser",
+    "Browser öffnen",
+    "open browser .",
+    "Open browser！",
+  ]) {
+    const plain = harness({ argv: [text], ask: assert.fail });
+    assert.equal(await plain.code, 0, text);
+    assert.equal(plain.clients.length, 0, text);
+    assert.deepEqual(plain.acts, [[{ action: "open", text: "browser" }]], text);
+  }
+});
+
+test("a reserved browser request in --json stdin fails locally between model turns", async () => {
+  const captures = [];
+  const run = harness({
+    argv: ["--json"],
+    stdin:
+      "first question\n  HEY, OPEN SKY, could you PLEASE browser type  \nsecond question\n",
+    screen: {
+      frame: async () => {
+        captures.push("frame");
+        return "data:image/jpeg;base64,AA==";
+      },
+      crop: async () => captures.push("crop"),
+    },
+    async ask(client, text) {
+      await client.frame();
+      client.done("ok " + text);
+    },
+  });
+  assert.equal(await run.code, 1);
+  assert.equal(run.stderr(), "");
+  assert.equal(run.clients.length, 1);
+  assert.deepEqual(run.clients[0].asked, ["first question", "second question"]);
+  assert.deepEqual(captures, ["frame", "frame"]);
+  assert.deepEqual(run.stdout().trim().split("\n").map(JSON.parse), [
+    { type: "done", text: "ok first question" },
+    {
+      type: "error",
+      message:
+        "Workflows, numbered controls and browser commands need the desktop app.",
+    },
+    { type: "done", text: "ok second question" },
+  ]);
 });
 
 test("a reserved request clears the scroll that came before it", async () => {

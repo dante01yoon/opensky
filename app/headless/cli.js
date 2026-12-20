@@ -4,6 +4,7 @@ const { defaults, takeProviderEnvironment } = require("../providers");
 const { LocalCommands } = require("../commands");
 const { isWorkflow } = require("../workflows");
 const { numberCommand } = require("../controls/numbers");
+const { browserCommand } = require("../browser-commands");
 const { languageCode, languageInstructions } = require("../languages");
 const { watchMovement } = require("../input-guard");
 const { needsReview } = require("../controls/guard");
@@ -334,16 +335,20 @@ function createSession({
     }
   }
   async function start(request, text) {
-    // Reserved for the app even when malformed. Workflow inputs can hold
-    // private text, so none of this may reach the model.
-    if (isWorkflow(text) || numberCommand(text) !== undefined) {
+    const workflowOrNumber =
+      isWorkflow(text) || numberCommand(text) !== undefined;
+    const step = workflowOrNumber ? null : shortcuts.match(text, language);
+    const defaultBrowser = step?.action === "open" && step.text === "browser";
+    // Reserved for the app even when malformed. Workflow inputs and browser
+    // commands can hold private text, so none of this may reach the model.
+    if (workflowOrNumber || (browserCommand(text) && !defaultBrowser)) {
       shortcuts.reset();
       return settle(request, {
         ok: false,
-        message: "Workflows and numbered controls need the desktop app.",
+        message:
+          "Workflows, numbered controls and browser commands need the desktop app.",
       });
     }
-    const step = shortcuts.match(text, language);
     if (step) {
       const result = await callbacks.act([step], true);
       if (request !== current) return;
