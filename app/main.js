@@ -268,6 +268,7 @@ const trace = (text, values) => {
 };
 // The request as it was typed or heard, so nobody has to repeat it.
 let request = "",
+  numbered = false,
   acted = false;
 const paused = (message) => ({
   title: tr("Paused"),
@@ -569,6 +570,7 @@ function change(name, value) {
     // Discard the old stream, pending shares, context and any Carry on.
     stop();
     request = "";
+    numbered = false;
     refreshSettings();
     return settings();
   }
@@ -1960,9 +1962,11 @@ function connect() {
     workflow: (text) => {
       if (browserCommand(text)) {
         request = "";
+        numbered = false;
         return tr("Type browser commands in the bar.");
       }
       request = text;
+      numbered = false;
       acted = false;
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
@@ -1983,6 +1987,7 @@ function connect() {
     partial: (text) => ui("partial", text),
     numbers: (text) => {
       const command = numberCommand(text, numbers.active, config.language);
+      numbered = command !== undefined;
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
@@ -2136,6 +2141,7 @@ async function startListening(requested, automatic) {
     });
   if (requested !== epoch) return;
   request = "";
+  numbered = false;
   driver.beginInput?.();
   const client = connect();
   if (requested !== epoch) return;
@@ -2307,6 +2313,7 @@ async function waitKeys(lifted, { signal, window, ...options }) {
 async function runBrowser(command) {
   if (reviewing()) return;
   request = "";
+  numbered = false;
   stop();
   const { signal } = guard;
   const token = epoch;
@@ -2368,6 +2375,7 @@ ipcMain.on("command", (event, input) => {
   const command = browserCommand(input);
   if (command) return runBrowser(command);
   request = input;
+  numbered = false;
   return run(input);
 });
 // Buttons in the bar only name a step. They never carry a request or approve.
@@ -2410,8 +2418,14 @@ ipcMain.on("next", (event, act, updateRequest) => {
   if (act !== "retry" && act !== "carry") return;
   // A live conversation has no words to repeat.
   if (!request) return ui("listen");
+  const currentNumber =
+    numberCommand(request, numbers.active, config.language) !== undefined;
+  if (numbered && !currentNumber)
+    return end("note", tr("No matching number. Try “show numbers”."));
   const local =
-    shortcuts.match(request, config.language) || isWorkflow(request);
+    currentNumber ||
+    shortcuts.match(request, config.language) ||
+    isWorkflow(request);
   run(
     act === "retry" || local
       ? request
@@ -2424,6 +2438,7 @@ async function run(input) {
     return end("note", tr("Type browser commands in the bar."));
   acted = false;
   const command = numberCommand(input, numbers.active, config.language);
+  if (input === request) numbered = command !== undefined;
   if (command === undefined) numbers.clear();
   const step =
     command === undefined
