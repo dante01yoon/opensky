@@ -72,6 +72,26 @@ test("a step can't hide escape sequences in the prompt", () => {
   assert.equal(text, 'type "\\u001b[2Kok\\u202e\\u009b"');
 });
 
+test("line separators and Hangul fillers are escaped in the prompt", () => {
+  for (const [char, escaped] of [
+    ["\u2028", "\\u2028"],
+    ["\u2029", "\\u2029"],
+    ["\u115f", "\\u115f"],
+    ["\u1160", "\\u1160"],
+    ["\u3164", "\\u3164"],
+    ["\uffa0", "\\uffa0"],
+  ]) {
+    assert.equal(
+      describe({ action: "type", text: `git push${char}--force` }),
+      `type "git push${escaped}--force"`,
+    );
+  }
+});
+
+test("printable keeps non-control separators raw for plain CLI output", () => {
+  assert.equal(printable("A\u2028B"), "A\u2028B");
+});
+
 test("supplementary-plane control characters escape as valid JSON surrogate pairs", () => {
   const tag = "\u{E0067}";
   const encoded = printable(JSON.stringify({ text: tag }));
