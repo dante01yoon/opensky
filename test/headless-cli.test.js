@@ -142,6 +142,70 @@ test("built-in commands run without any provider configured", async () => {
   assert.deepEqual(unknown.acts, []);
 });
 
+test("built-in commands run when a custom gateway is detected without --model", async () => {
+  const env = () => ({ OPENSKY_CUSTOM_BASE_URL: "http://localhost:1/v1" });
+  const piped = harness({
+    env: env(),
+    table: providers,
+    stdin: "scroll down\n",
+  });
+  assert.equal(await piped.code, 0);
+  assert.deepEqual(piped.acts, [[{ action: "scroll", dy: 600 }]]);
+  assert.doesNotMatch(piped.stderr(), /Pass --model/);
+
+  const modelRequest = harness({
+    argv: ["hello"],
+    env: env(),
+    table: providers,
+  });
+  assert.equal(await modelRequest.code, 2);
+  assert.equal(modelRequest.stdout(), "");
+  assert.match(modelRequest.stderr(), /Pass --model/);
+
+  // Explicit --provider or --model still fails before any built-in runs.
+  const explicit = harness({
+    argv: ["--provider", "custom", "scroll", "down"],
+    env: env(),
+    table: providers,
+  });
+  assert.equal(await explicit.code, 2);
+  assert.deepEqual(explicit.acts, []);
+  assert.match(explicit.stderr(), /Pass --model/);
+
+  const emptyModel = harness({
+    argv: ["--model", "", "scroll", "down"],
+    env: env(),
+    table: providers,
+  });
+  assert.equal(await emptyModel.code, 2);
+  assert.deepEqual(emptyModel.acts, []);
+  assert.match(emptyModel.stderr(), /Pass --model/);
+
+  const mixed = harness({
+    argv: ["--json"],
+    env: env(),
+    table: providers,
+    stdin: "scroll down\nhello\nscroll up\n",
+  });
+  assert.equal(await mixed.code, 2);
+  assert.equal(mixed.stderr(), "");
+  assert.deepEqual(mixed.acts, [
+    [{ action: "scroll", dy: 600 }],
+    [{ action: "scroll", dy: -600 }],
+  ]);
+  const events = mixed.stdout().trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events, [
+    { type: "action", steps: [{ action: "scroll", dy: 600 }] },
+    { type: "done", text: "Executed" },
+    {
+      type: "error",
+      message: "Pass --model with the model ID your gateway uses.",
+    },
+    { type: "action", steps: [{ action: "scroll", dy: -600 }] },
+    { type: "done", text: "Executed" },
+  ]);
+});
+
 test("help goes to stdout and exits 0", async () => {
   const run = harness({ argv: ["--help"] });
   assert.equal(await run.code, 0);
