@@ -684,7 +684,11 @@ async function onShortcutKey(event) {
     result.keys?.length ? caps(result.keys) : caps([]),
     tip(
       result.error === "unsuitable"
-        ? tr("Hold Control, Option or Command and press another key with it.")
+        ? tr(
+            prefs.platform === "darwin"
+              ? "Hold Control, Option or Command and press another key with it."
+              : "Use Ctrl or Alt with another key.",
+          )
         : owner
           ? tr("{app} already uses this one. Pick another.", { app: owner })
           : tr("Another app already uses this one. Pick another."),
