@@ -61,7 +61,7 @@ Use [trusted local servers](docs/local.md). Disable Ollama cloud features and St
 
 ### Secure connections
 
-Opensky trusts the certificates in Electron’s built-in list and the ones your system trusts, like your browser does. Some antivirus programs and company networks check secure connections with a certificate they added to your computer. Without it, downloads and cloud connections would fail there. Whoever runs such a check can read what Opensky sends and receives, including keys and screenshots, just as they can in your browser. Opensky never adds a certificate to your system or turns the check off. A connection that neither list vouches for fails.
+Opensky trusts the certificates in Electron’s built-in list and the ones your system trusts, like your browser does. For its own provider connections, the CLI adds the system’s certificates to Node’s default list the same way. Some antivirus programs and company networks check secure connections with a certificate they added to your computer. Without it, downloads and cloud connections would fail there. Whoever runs such a check can read what Opensky sends and receives, including keys and screenshots, just as they can in your browser. Opensky never adds a certificate to your system or turns the check off. A connection that neither list vouches for fails.
 
 ### While Gemini Live is listening
 

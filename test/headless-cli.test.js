@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
-const { spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -32,6 +32,84 @@ test("the CLI and every model client load without Electron", () => {
   for (const id of Object.keys(providers))
     assert.equal(typeof providers[id].Client(), "function", id);
   assert.deepEqual(loaded, []);
+});
+
+test("the CLI applies the app's network setup before connecting", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-cli-network-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const probe = path.join(dir, "probe.js");
+  const report = path.join(dir, "report.json");
+  const certificates = require.resolve("../app/certificates");
+  const native = require.resolve("../app/native");
+  const linuxModule = require.resolve("../app/linux");
+  const capture = require.resolve("../app/headless/capture");
+  const bin = require.resolve("../bin/opensky-cli");
+  fs.writeFileSync(
+    probe,
+    `
+const fs = require("node:fs");
+const net = require("node:net");
+net.setDefaultAutoSelectFamilyAttemptTimeout(250);
+const stubModule = (file, exports) => {
+  require.cache[file] = { id: file, filename: file, loaded: true, exports };
+};
+const certs = require(${JSON.stringify(certificates)});
+const calls = [];
+certs.trustSystem = (...args) => {
+  calls.push(args);
+  return 0;
+};
+stubModule(${JSON.stringify(native)}, { typing: () => false });
+stubModule(${JSON.stringify(linuxModule)}, {
+  linux: () => ({ typing: () => false }),
+});
+stubModule(${JSON.stringify(capture)}, {
+  createScreen: () => ({
+    bounds: async () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+    frame: async () => "data:image/jpeg;base64,AA==",
+    crop: async () => "data:image/png;base64,AA==",
+    focus: async () => "window-1",
+    cursor: async () => ({ x: 100, y: 100 }),
+  }),
+});
+globalThis.fetch = async (url) => {
+  fs.writeFileSync(
+    ${JSON.stringify(report)},
+    JSON.stringify({
+      url: String(url),
+      timeout: net.getDefaultAutoSelectFamilyAttemptTimeout(),
+      trustSystemCalls: calls.slice(),
+    }),
+  );
+  throw new Error("blocked in test");
+};
+`,
+  );
+  const env = { ...process.env, OPENROUTER_API_KEY: "fake-key" };
+  for (const name of [
+    "NODE_OPTIONS",
+    "AI_GATEWAY_API_KEY",
+    "OPENSKY_CUSTOM_BASE_URL",
+    "OPENSKY_CUSTOM_API_KEY",
+  ])
+    delete env[name];
+  const code = await new Promise((resolve, reject) => {
+    execFile(
+      process.execPath,
+      ["--require", probe, bin, "hello"],
+      { env, timeout: 15000 },
+      (error) => {
+        if (!error) return resolve(0);
+        if (typeof error.code === "number") return resolve(error.code);
+        reject(error);
+      },
+    );
+  });
+  assert.equal(code, 1);
+  const observed = JSON.parse(fs.readFileSync(report, "utf8"));
+  assert.equal(observed.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(observed.timeout, 1000);
+  assert.deepEqual(observed.trustSystemCalls, [[]]);
 });
 
 test("arguments become options and one request", () => {

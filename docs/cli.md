@@ -39,6 +39,8 @@ The CLI reads keys from the environment only. It never reads the keys saved in t
 
 Without `--provider`, the CLI uses the first provider in the table whose variable is set. Ollama and ChatGPT run only when you choose them.
 
+Like the app, the CLI’s own connections to providers trust the certificates your system trusts, and when a server has more than one address, each connection attempt gets up to a second before the next address is tried. ChatGPT runs through Codex, which uses its own settings.
+
 Built-in commands such as `scroll down` or `open the downloads folder` run on this computer and need no provider. If the CLI finds no provider, or detects a custom gateway from `OPENSKY_CUSTOM_BASE_URL` without a model, only requests that need a model fail with exit code 2. If you explicitly choose `--provider custom`, supply `--model` too. A missing model in that case or an empty `--model` for a custom gateway stops the CLI before any command runs.
 
 ## What leaves your computer
