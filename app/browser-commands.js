@@ -11,7 +11,10 @@ function browserCommand(input) {
   if (/^open\s+browser(?:\s+app)?(?:,?\s+please)?[.!?]*$/i.test(value)) return;
   if (!/^(?:(?:open|close)\s+)?browser\b/i.test(value)) return;
   const invalid = { action: "invalid" };
-  if (/^close\s+browser$/i.test(value)) return { action: "close" };
+  // Sentence endings as in withoutTrailingPunctuation, matched here so long
+  // malformed text stays cheap.
+  if (/^close\s+browser(?:,?\s+please)?\s*[。.!！?？؟۔।።]*$/i.test(value))
+    return { action: "close" };
   const open = /^open\s+browser\s+(.+)$/iu.exec(value);
   if (open) {
     const url = browserURL(open[1]);

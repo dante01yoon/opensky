@@ -37,6 +37,54 @@ test("browser commands keep the older app launcher and unrelated requests intact
   assert.deepEqual(browserCommand("close browser"), { action: "close" });
 });
 
+test("close browser accepts sentence endings and optional please", () => {
+  for (const phrase of [
+    "close browser.",
+    "Close browser!",
+    "close browser?",
+    "close browser...",
+    "close browser, please",
+    "close browser please",
+    "close browser, please!",
+    "close browser。",
+    "close browser！",
+    "close browser？",
+    "close browser！！",
+    "close browser, please。",
+    "Opensky, please close browser.",
+    "close browser .",
+    "close browser\n!",
+    "close browser, please 。",
+  ])
+    assert.deepEqual(browserCommand(phrase), { action: "close" });
+  for (const phrase of [
+    "close browser now",
+    "close browser now.",
+    "close browser, plea\u017fe",
+  ])
+    assert.deepEqual(browserCommand(phrase), { action: "invalid" });
+});
+
+test("browser commands never run the general sentence cleanup", (t) => {
+  // That cleanup is slow on long runs of punctuation, and field text can be
+  // long. Load a fresh parser that sees a counting spoken().
+  const commands = require("../app/commands");
+  const calls = t.mock.method(commands, "spoken");
+  const file = require.resolve("../app/browser-commands");
+  delete require.cache[file];
+  t.after(() => delete require.cache[file]);
+  const fresh = require(file);
+  const dots = ".".repeat(24000) + "x";
+  assert.deepEqual(fresh.browserCommand("browser type Search = " + dots), {
+    action: "invalid",
+  });
+  assert.deepEqual(fresh.browserCommand("close browser " + dots), {
+    action: "invalid",
+  });
+  assert.deepEqual(fresh.browserCommand("close browser."), { action: "close" });
+  assert.equal(calls.mock.callCount(), 0);
+});
+
 test("invalid browser requests never fall through or echo private details", () => {
   for (const input of [
     "open browser file:///test",
