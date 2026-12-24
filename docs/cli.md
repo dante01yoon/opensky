@@ -65,7 +65,7 @@ The app asks before a model-proposed click, typing, or a key that can change som
 
 The CLI asks on its controlling terminal, `/dev/tty`, and never reads the answer from stdin. It lists every step in the batch, including any text to type, and shows a four-digit code. Quoted text shows hidden characters as escapes. For example, a line separator appears as `\u2028` and a literal backslash before those letters appears as `\\u2028`. This changes only the preview.
 
-Type that code and press Enter to allow the batch. Any other answer cancels it and nothing is sent. A new code each time means keys typed earlier, by you or by the model, can't approve a later batch.
+Type that code and press Enter to allow the batch. Any other answer, or no answer within 24 seconds, cancels it and nothing is sent. A new code each time means keys typed earlier, by you or by the model, can't approve a later batch.
 
 Without a terminal, for example in CI, under a service manager or on Windows, a batch that needs approval is rejected and nothing is sent. Piping `yes` into the CLI doesn't approve anything. Screen questions, labels and other steps that need no approval still work, except that model typing and key presses always need a focused window that can be read, as described below.
 

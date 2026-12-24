@@ -67,6 +67,66 @@ test("cancelling while the prompt waits stops it", async () => {
   assert.equal(waiting.input.destroyed, true);
 });
 
+test("terminal approval times out after 24 seconds and ignores a late code", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const waiting = terminal();
+  let settled = false;
+  const asked = terminalApprover({ open: waiting.open, code: () => "4821" })(
+    steps,
+  );
+  asked.then(
+    () => {
+      settled = true;
+    },
+    () => {
+      settled = true;
+    },
+  );
+  t.mock.timers.tick(23900);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(settled, false);
+  assert.equal(waiting.input.destroyed, false);
+
+  t.mock.timers.tick(100);
+  waiting.input.write("4821\n");
+  await assert.rejects(asked, /Action cancelled/);
+  assert.equal(waiting.input.destroyed, true);
+  assert.match(waiting.shown.join(""), /No answer/);
+});
+
+test("terminal approval rejects a correct code arriving after the 24 second deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let clock = 1000;
+  const waiting = terminal();
+  const asked = terminalApprover({
+    open: waiting.open,
+    code: () => "4821",
+    now: () => clock,
+  })(steps);
+  clock += 24250;
+  waiting.input.write("4821\n");
+  await assert.rejects(asked, /Action cancelled/);
+  assert.equal(waiting.input.destroyed, true);
+  assert.match(waiting.shown.join(""), /No answer/);
+});
+
+test("a failing terminal write on timeout still cancels cleanly", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const input = new PassThrough();
+  let writes = 0;
+  const open = () => ({
+    input,
+    write() {
+      if (++writes > 1) throw Object.assign(Error("EIO"), { code: "EIO" });
+    },
+  });
+  const asked = terminalApprover({ open, code: () => "4821" })(steps);
+  t.mock.timers.tick(24000);
+  await assert.rejects(asked, /Action cancelled/);
+  assert.equal(input.destroyed, true);
+});
+
 test("a step can't hide escape sequences in the prompt", () => {
   const text = describe({ action: "type", text: "\u001b[2Kok‮\u009b" });
   assert.equal(text, 'type "\\u001b[2Kok\\u202e\\u009b"');

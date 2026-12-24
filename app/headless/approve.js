@@ -55,19 +55,42 @@ function describe({ action, x, y, dy, text }) {
     .join(" ");
 }
 
-function answer(lines, signal) {
+// Match the desktop approval window (PRODUCT.md ASK-2).
+const wait = 24000;
+
+function answer(lines, signal, { deadline, now }) {
   return new Promise((resolve, reject) => {
-    const abort = () => reject(Error("Cancelled"));
-    if (signal?.aborted) return abort();
-    signal?.addEventListener("abort", abort, { once: true });
-    lines.once("line", resolve);
-    lines.once("close", () => resolve(""));
+    if (signal?.aborted) return reject(Error("Cancelled"));
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      lines.off("line", onLine);
+      lines.off("close", onClose);
+      fn(value);
+    };
+    const onAbort = () => finish(reject, Error("Cancelled"));
+    const onLine = (line) =>
+      now() >= deadline
+        ? finish(resolve, { text: "", timedOut: true })
+        : finish(resolve, { text: line, timedOut: false });
+    const onClose = () => finish(resolve, { text: "", timedOut: false });
+    const timer = setTimeout(
+      () => finish(resolve, { text: "", timedOut: true }),
+      wait,
+    );
+    signal?.addEventListener("abort", onAbort, { once: true });
+    lines.once("line", onLine);
+    lines.once("close", onClose);
   });
 }
 
 function terminalApprover({
   open = openTerminal,
   code = () => String(randomInt(1000, 10000)),
+  now = () => performance.now(),
 } = {}) {
   return async function approve(steps, signal) {
     // A cancelled batch must not show its prompt over the next request's.
@@ -85,8 +108,14 @@ function terminalApprover({
           steps.map((s) => "  " + describe(s) + "\n").join("") +
           `Type ${expected} and press Enter to allow, anything else to refuse: `,
       );
-      if ((await answer(lines, signal)).trim() !== expected)
-        throw Error("Action cancelled");
+      const deadline = now() + wait;
+      const reply = await answer(lines, signal, { deadline, now });
+      if (reply.timedOut) {
+        try {
+          terminal.write("\nNo answer, so Opensky stopped.\n");
+        } catch {}
+      }
+      if (reply.text.trim() !== expected) throw Error("Action cancelled");
     } finally {
       lines.close();
       terminal.input.destroy();
